@@ -1,0 +1,52 @@
+/* 全局基础 + 手账原子（对应小程序 sk-theme.wxss 的 .sk-card/.sk-tape/.sk-btn/.sk-tag/.sk-ht） */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--paper); transition: background-color .9s var(--ease); }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--kai); font-size: 16px; line-height: 1.65;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  overflow-x: hidden; transition: color .9s var(--ease), background-color .9s var(--ease);
+}
+body.is-h { overflow: hidden; height: 100vh; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+::selection { background: var(--sk-underline); color: var(--ink); }
+:focus-visible { outline: 2px dashed var(--red); outline-offset: 3px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 手绘标题：强调词红色 + 黄色荧光底 */
+.sk-ht { font-family: var(--kai); font-weight: 700; line-height: 1.2; letter-spacing: .02em; }
+.sk-ht .em { font-style: normal; color: var(--red); position: relative; display: inline-block; z-index: 0; }
+.sk-ht .em::after { content: ''; position: absolute; left: -.08em; right: -.08em; bottom: .06em; height: .34em; background: var(--sk-underline); z-index: -1; border-radius: 3px; transform: rotate(-1deg) scaleX(var(--hl, 1)); transform-origin: left center; }
+
+/* 主卡：2px 墨线 + 微旋第二轮廓 + 硬投影 */
+.sk-card { position: relative; background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: 18px; box-shadow: var(--sh-card); transition: background-color .9s var(--ease), border-color .9s var(--ease), box-shadow .9s var(--ease); }
+.sk-card::before { content: ''; position: absolute; inset: -4px; border: 1.5px solid var(--sk-line-weak); border-radius: 15px; transform: rotate(-.5deg); pointer-events: none; }
+
+/* 胶带 */
+.sk-tape { position: absolute; width: 74px; height: 24px; background: repeating-linear-gradient(90deg, var(--sk-tape-face) 0 6px, var(--sk-tape-face-2) 6px 12px); border-left: 1px dashed var(--sk-tape-line); border-right: 1px dashed var(--sk-tape-line); box-shadow: 0 2px 4px var(--sk-tape-shadow); transform: rotate(-5deg); z-index: 5; pointer-events: none; }
+
+/* 按钮：手绘方章 + 硬投影 */
+.sk-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; padding: 12px 20px; background: var(--sk-warm-4); border: 1.5px solid var(--ink); border-radius: 3px; font-family: var(--kai); font-size: 15px; font-weight: 700; box-shadow: var(--sh-btn); transform: rotate(-.5deg); transition: transform .25s var(--ease), box-shadow .25s var(--ease), background-color .3s; color: var(--ink); line-height: 1.2; }
+.sk-btn:hover { transform: rotate(-.2deg) translate(2px, 2.5px); box-shadow: 0 0 0 var(--sk-line); }
+.sk-btn.solid { background: var(--red); color: var(--sk-on-red); border-color: var(--red); }
+
+/* 标签 */
+.sk-tag { display: inline-flex; align-items: center; padding: 2px 9px; border: 1.5px solid var(--ink); border-radius: 3px; font-family: var(--sans); font-size: 11px; font-weight: 800; background: var(--card); letter-spacing: .04em; line-height: 1.6; white-space: nowrap; }
+.sk-tag.r { background: var(--sk-red-face); border-color: var(--sk-red-line-light); color: var(--sk-red-text); }
+.sk-tag.g { background: var(--sk-green-face); border-color: var(--sk-green-line-light); color: var(--sk-green-text); }
+.sk-tag.b { background: var(--sk-blue-face); border-color: var(--sk-blue-line-light); color: var(--sk-blue-text); }
+.sk-tag.y { background: var(--sk-yellow-face); border-color: var(--sk-yellow-line); color: var(--sk-yellow-text); }
+
+.sk-dash { height: 0; border-top: 1.5px dashed var(--sk-line); margin: 16px 0; }
+.sk-mono { font-family: var(--mono); letter-spacing: .06em; }
+
+/* 圣诞树模态沿用的字体兜底 */
+#xmasModal { font-family: var(--sans); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

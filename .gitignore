@@ -1,0 +1,26 @@
+# Nuxt 生成物
+.nuxt/
+.output/
+.data/
+.dist/
+.cache/
+
+# 依赖
+node_modules/
+
+# 日志
+logs/
+*.log
+
+# 环境变量 / 密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
