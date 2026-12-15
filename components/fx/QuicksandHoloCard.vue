@@ -746,7 +746,7 @@ onMounted(() => {
           raf = requestAnimationFrame(tick)
         }
       },
-      { rootMargin: '120px 0px', threshold: 0.01 },
+      { rootMargin: '650px 0px', threshold: 0.01 },
     )
     io.observe(wrapRef.value)
   }

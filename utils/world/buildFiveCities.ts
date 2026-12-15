@@ -2437,45 +2437,112 @@ export function buildWinterTown(): CityWorld {
     reg(pg, 0.16 + (i % 6) * 0.022)
   })
 
-  // 10. V34 GPU 顶点着色器极光幕帘（100% 保留原有波浪方程与色彩透明度，彻底消灭每帧 CPU 顶点上传！）
+  // 10. V62 真实北欧极光幕帘着色器（垂直光柱丝缕 + 波浪底部翠绿亮边 + 青蓝/紫红高空羽化 + AdditiveBlending 叠加辉光，零硬边！）
   const auroraUniforms: Array<{ uTime: { value: number } }> = []
   const makeAuroraBand = (
-    w: number, h: number, col: number, op: number,
-    x: number, y: number, z: number,
-    freq: number, sp: number, ampZ: number,
+    w: number, h: number,
+    colLow: number, colMid: number, colHigh: number,
+    op: number, x: number, y: number, z: number,
+    freq: number, sp: number, ampZ: number, seed: number,
   ) => {
-    const geo = new THREE.PlaneGeometry(w, h, 28, 4)
+    const geo = new THREE.PlaneGeometry(w, h, 64, 14)
     const uniforms = {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(col) },
+      uColLow: { value: new THREE.Color(colLow) },
+      uColMid: { value: new THREE.Color(colMid) },
+      uColHigh: { value: new THREE.Color(colHigh) },
       uOpacity: { value: op },
       uFreq: { value: freq },
       uSpeed: { value: sp },
       uAmpZ: { value: ampZ },
+      uSeed: { value: seed },
     }
     auroraUniforms.push(uniforms)
     const mat = new THREE.ShaderMaterial({
       uniforms,
       transparent: true,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       vertexShader: `
         uniform float uTime;
         uniform float uFreq;
         uniform float uSpeed;
         uniform float uAmpZ;
+        uniform float uSeed;
+        varying vec2 vUv;
+        varying float vFold;
         void main() {
+          vUv = uv;
           vec3 p = position;
-          p.z += sin(p.x * uFreq + uTime * uSpeed) * uAmpZ;
-          p.y += cos(p.x * uFreq * 0.7 + uTime * uSpeed * 0.75) * 0.3;
+          float nx = (uv.x - 0.5) * 2.0;
+          // 环抱雪国钟城的优雅大弧线 + 多重飘带褶皱
+          float arcZ = nx * nx * 1.45;
+          float w1 = sin(p.x * uFreq + uTime * uSpeed + uSeed) * uAmpZ;
+          float w2 = sin(p.x * uFreq * 1.85 - uTime * uSpeed * 0.65 + uSeed * 2.1) * (uAmpZ * 0.42);
+          float swayTop = mix(0.65, 1.35, uv.y);
+          p.z += arcZ + (w1 + w2) * swayTop;
+          // 幕帘顶部随风轻扬倾斜，更具真实高空磁场垂帘感
+          p.x += sin(uv.y * 2.4 + uTime * 0.45 + uSeed) * 0.35 * uv.y;
+          p.y += cos(p.x * uFreq * 0.62 + uTime * uSpeed * 0.55 + uSeed) * 0.38;
+          vFold = 0.5 + 0.5 * cos(p.x * uFreq + uTime * uSpeed + uSeed);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
       `,
       fragmentShader: `
-        uniform vec3 uColor;
+        uniform float uTime;
+        uniform vec3 uColLow;
+        uniform vec3 uColMid;
+        uniform vec3 uColHigh;
         uniform float uOpacity;
+        uniform float uSeed;
+        varying vec2 vUv;
+        varying float vFold;
+
+        float hash11(float p) {
+          return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
+        }
+        float vnoise(float x) {
+          float i = floor(x);
+          float f = fract(x);
+          float u = f * f * (3.0 - 2.0 * f);
+          return mix(hash11(i), hash11(i + 1.0), u);
+        }
+
         void main() {
-          gl_FragColor = vec4(uColor, uOpacity);
+          float t = uTime * 0.55 + uSeed;
+          // 左右自然羽化消融（绝无矩形硬边）
+          float edgeX = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+
+          // 底部非平直波浪起伏线（真实极光下缘如发光丝绸裙摆）
+          float bottomWave = 0.08 + 0.07 * sin(vUv.x * 11.0 + t * 0.9) + 0.04 * sin(vUv.x * 23.0 - t * 1.3);
+          float yRel = clamp((vUv.y - bottomWave) / (1.0 - bottomWave), 0.0, 1.0);
+          float bottomMask = smoothstep(0.0, 0.12, yRel);
+          // 向上修长柔和衰减，顶部完全融进夜空
+          float topFade = pow(1.0 - yRel, 1.65);
+
+          // 多频垂直极光光柱丝缕（沿水平方向流动闪烁）
+          float sx = vUv.x * 18.0;
+          float ray1 = vnoise(sx * 1.4 + t * 0.75 + vUv.y * 0.45);
+          float ray2 = vnoise(sx * 3.6 - t * 1.15 - vUv.y * 0.35);
+          float ray3 = 0.5 + 0.5 * sin(vUv.x * 68.0 + sin(vUv.x * 14.0 + t) * 2.2 - t * 2.1);
+          float rays = smoothstep(0.18, 0.92, ray1 * 0.50 + ray2 * 0.32 + ray3 * 0.28);
+          // 光柱在高处更细长透亮，在底部聚合成明亮光带
+          float curtain = mix(0.55 + rays * 0.75, 0.15 + rays * 1.25, yRel);
+
+          // 底部亮翡翠绿锐利光缘（真实极光最标志性的氧原子 557.7nm 绿光下摆）
+          float lowerRim = exp(-pow((yRel - 0.10) / 0.11, 2.0)) * (0.75 + 0.55 * ray2);
+
+          // 三段极光真实光谱色带：底部翡翠绿 -> 中段极地青蓝 -> 顶部极光紫红
+          vec3 col = mix(uColLow, uColMid, smoothstep(0.12, 0.52, yRel));
+          col = mix(col, uColHigh, smoothstep(0.46, 0.88, yRel));
+          col += uColLow * lowerRim * 0.65;
+
+          // 褶皱迎光处叠加透射亮度（模拟多层极光幕帘重叠时的发光增强）
+          float foldBoost = 0.78 + 0.48 * vFold;
+          float alpha = edgeX * bottomMask * (topFade * curtain + lowerRim * 0.55) * foldBoost * uOpacity;
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
         }
       `,
     })
@@ -2484,9 +2551,9 @@ export function buildWinterTown(): CityWorld {
     reg(mesh, 0.2, 'flat')
     return mesh
   }
-  makeAuroraBand(13.6, 3.6, 0x52ffd0, 0.36, 0, 5.1, -4.05, 0.55, 1.15, 0.95)
-  makeAuroraBand(12.2, 3.0, 0x5ce4ff, 0.28, -0.4, 5.45, -4.4, 0.48, -0.92, 0.82)
-  makeAuroraBand(11.4, 2.6, 0xa87cff, 0.24, 0.6, 5.75, -4.75, 0.42, 0.78, 0.72)
+  makeAuroraBand(15.6, 5.2, 0x3dffb4, 0x2ce6ff, 0x9b5cff, 0.72, 0.0, 5.4, -4.15, 0.46, 0.82, 1.05, 0.0)
+  makeAuroraBand(14.2, 4.6, 0x58ffd6, 0x38d8ff, 0xc95cff, 0.56, -0.5, 5.85, -4.65, 0.40, -0.68, 0.92, 2.3)
+  makeAuroraBand(12.8, 4.2, 0x45f5c2, 0x7b7dff, 0xf25cc6, 0.44, 0.6, 6.2, -5.15, 0.35, 0.58, 0.82, 4.7)
 
   const cathedralGlow = new THREE.PointLight(0xffcf72, 5.2, 12, 1.3)
   cathedralGlow.position.set(0, 2.6, 0.6)

@@ -264,7 +264,7 @@ onMounted(() => {
           raf = requestAnimationFrame(tick)
         }
       },
-      { rootMargin: '120px 0px' },
+      { rootMargin: '650px 0px' },
     )
     io.observe(rootEl.value)
   }

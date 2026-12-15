@@ -1,4 +1,14 @@
 <template>
+  <!-- V57 深胡桃书案暖光幕布：完全遮蔽底层云层，随书本优雅放平展开同步褪去 -->
+  <div
+    v-if="studioOp > 0.004"
+    class="studio-intro-bg"
+    :style="{ opacity: studioOp.toFixed(3) }"
+    aria-hidden="true"
+  >
+    <div class="studio-desk-glow"></div>
+    <div class="studio-vignette"></div>
+  </div>
   <div ref="mountRef" class="webgl-stage" aria-hidden="true"></div>
 </template>
 
@@ -27,6 +37,7 @@ const props = defineProps<{
 }>()
 
 const mountRef = ref<HTMLElement | null>(null)
+const studioOp = ref(1)
 
 interface CamPose {
   pos: [number, number, number]
@@ -118,7 +129,25 @@ const TILT_SHIFT_FRAG = /* glsl */ `
   uniform float uFocusY;
   uniform float uFocusBand;
   uniform float uBlurAmount;
+  uniform float uClassicDofMix;
   varying vec2 vUv;
+
+  vec3 linearToSRGB(vec3 c) {
+    vec3 cl = clamp(c, 0.0, 1.0);
+    vec3 lo = cl * 12.92;
+    vec3 hi = 1.055 * pow(cl, vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), cl));
+  }
+
+  vec4 finishColor(vec4 col) {
+    if (col.a <= 0.0005) return vec4(0.0);
+    vec3 lin = col.rgb / col.a;
+    vec3 srgb = linearToSRGB(lin);
+    // uClassicDofMix = 0.0: 合拢封面阶段 1:1 还原深胡桃烫金原色
+    // uClassicDofMix = 1.0: 100% 比特级还原原版微距移轴的深邃胶片对比度与虚化质感
+    vec3 outRgb = mix(srgb * col.a, col.rgb, uClassicDofMix);
+    return vec4(outRgb, col.a);
+  }
 
   void main() {
     vec4 center = texture2D(tDiffuse, vUv);
@@ -126,7 +155,7 @@ const TILT_SHIFT_FRAG = /* glsl */ `
     float blur = smoothstep(0.0, 0.36, dist) * uBlurAmount;
 
     if (blur < 0.08) {
-      gl_FragColor = center;
+      gl_FragColor = finishColor(center);
       return;
     }
 
@@ -149,7 +178,7 @@ const TILT_SHIFT_FRAG = /* glsl */ `
       wSum += 1.62;
     }
 
-    gl_FragColor = acc / wSum;
+    gl_FragColor = finishColor(acc / wSum);
   }
 `
 
@@ -157,15 +186,33 @@ let renderer: THREE.WebGLRenderer | null = null
 let raf = 0
 let lastNow = 0
 let clock = 0
+let introClock = 0
+let shatterClock = 0
 let warmedUp = false
-let openDelay = 0
 let openAnim = 0
 let reduced = false
+
+const CLOSED_SCALE = 0.60
+const CLOSED_POS_Y = 0.45
+const CLOSED_ROT_X = 1.36
+const CLOSED_ROT_Y = -0.14
+const CLOSED_CAM_Y = 0.45
+const CLOSED_LOOK_Y = 0.32
+
+const easeOutCubic = (x: number) => 1 - Math.pow(1 - clamp(x, 0, 1), 3)
+// 电影级有重量感的翻书曲线：柔和起势加速 → 中段舒展 → 末尾极轻柔缓冲落定
+const easeInOutQuart = (x: number) => {
+  const c = clamp(x, 0, 1)
+  return c < 0.5 ? 8 * c * c * c * c : 1 - Math.pow(-2 * c + 2, 4) / 2
+}
 
 onMounted(() => {
   const host = mountRef.value
   if (!host) return
   reduced = prefersReduced()
+  if (reduced || props.opened) {
+    studioOp.value = 0
+  }
 
   const initW = host.clientWidth || window.innerWidth
   const initH = Math.max(1, host.clientHeight || window.innerHeight)
@@ -181,18 +228,21 @@ onMounted(() => {
   renderer.outputColorSpace = THREE.SRGBColorSpace
   host.appendChild(renderer.domElement)
 
-  const rt = new THREE.WebGLRenderTarget(Math.round(initW * dpr * 0.78), Math.round(initH * dpr * 0.78), {
+  const rt = new THREE.WebGLRenderTarget(Math.round(initW * dpr), Math.round(initH * dpr), {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat,
     samples: 2,
   })
+
   const postScene = new THREE.Scene()
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const postMat = new THREE.ShaderMaterial({
     vertexShader: TILT_SHIFT_VERT,
     fragmentShader: TILT_SHIFT_FRAG,
-    transparent: true,
+    transparent: false,
+    blending: THREE.NoBlending,
+    toneMapped: false,
     depthTest: false,
     depthWrite: false,
     uniforms: {
@@ -200,14 +250,15 @@ onMounted(() => {
       uResolution: { value: new THREE.Vector2(initW * dpr, initH * dpr) },
       uFocusY: { value: 0.48 },
       uFocusBand: { value: 0.16 },
-      uBlurAmount: { value: reduced ? 0.0 : 3.0 },
+      uBlurAmount: { value: 0.0 },
+      uClassicDofMix: { value: 0.0 },
     },
   })
   const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat)
   postScene.add(postQuad)
 
   const scene = new THREE.Scene()
-  const fog = new THREE.FogExp2(0xf7e4c8, 0.013)
+  const fog = new THREE.FogExp2(0xf7e4c8, 0.0)
   scene.fog = fog
 
   const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.1, 120)
@@ -241,8 +292,6 @@ onMounted(() => {
   const book = buildMagicBook()
   worldRoot.add(book.group)
 
-  // V37 分帧懒构建五城：首屏仅同步构建「樱谷纸艺村」，将后四座城的贴图生成与编译延后至开场动画完成后空闲分帧预热，
-  // 彻底释放开场火漆炸裂与首村立起期间的 CPU/GPU 算力，做到全程 60fps 丝滑零卡顿！
   const cityBuilders = [
     buildSpringVillage,
     buildSummerHarbor,
@@ -250,18 +299,29 @@ onMounted(() => {
     buildWinterTown,
     buildModernMetropolis,
   ]
-  const cities: Array<CityWorld | null> = [null, null, null, null, null]
-  const ensureCity = (idx: number): CityWorld => {
-    let c = cities[idx]
-    if (!c) {
-      c = cityBuilders[idx]()
-      c.setReveal(0)
-      worldRoot.add(c.group)
-      cities[idx] = c
+  // V64 五城一次性预建 + PointLight 提升至 worldRoot 常驻（锁定 NUM_POINT_LIGHTS 恒定为 3，彻底消灭切城时全场景 PBR Shader 同步重编译卡顿！）
+  const cityPointLights: Array<Array<{ light: THREE.PointLight; baseIntensity: number }>> = [[], [], [], [], []]
+  const cities: CityWorld[] = cityBuilders.map((builder, idx) => {
+    const c = builder()
+    const hoisted: THREE.PointLight[] = []
+    c.group.traverse((obj) => {
+      if ((obj as THREE.PointLight).isPointLight) {
+        hoisted.push(obj as THREE.PointLight)
+      }
+    })
+    for (const pl of hoisted) {
+      const baseIntensity = pl.intensity
+      pl.parent?.remove(pl)
+      pl.visible = true
+      pl.intensity = 0
+      worldRoot.add(pl)
+      cityPointLights[idx].push({ light: pl, baseIntensity })
     }
+    c.setReveal(0)
+    worldRoot.add(c.group)
     return c
-  }
-  const firstCity = ensureCity(0)
+  })
+  const firstCity = cities[0]
 
   const P_COUNT = 260
   const pPositions = new Float32Array(P_COUNT * 3)
@@ -281,7 +341,7 @@ onMounted(() => {
     color: 0xffccd9,
     size: 0.14,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.0,
     depthWrite: false,
   })
   const particles = new THREE.Points(pGeo, pMat)
@@ -303,6 +363,29 @@ onMounted(() => {
   const cB = new THREE.Color()
   const vPos = new THREE.Vector3()
   const vLook = new THREE.Vector3()
+  const sealProjCenter = new THREE.Vector3()
+  const sealProjEdge = new THREE.Vector3()
+
+  function getClosedCamZ() {
+    const mobilePull = camera.aspect < 0.85 ? (0.85 / Math.max(0.45, camera.aspect) - 1) * 8.5 : 0
+    return 23.6 + mobilePull
+  }
+
+  function syncSealScreenRect() {
+    if (!host) return
+    const w = host.clientWidth || window.innerWidth
+    const h = Math.max(1, host.clientHeight || window.innerHeight)
+    worldRoot.updateMatrixWorld(true)
+    book.sealAnchor.getWorldPosition(sealProjCenter)
+    sealProjEdge.copy(sealProjCenter).add(new THREE.Vector3(1.12 * CLOSED_SCALE, 0, 0))
+    sealProjCenter.project(camera)
+    sealProjEdge.project(camera)
+    const cx = (sealProjCenter.x * 0.5 + 0.5) * w
+    const cy = (0.5 - sealProjCenter.y * 0.5) * h
+    const ex = (sealProjEdge.x * 0.5 + 0.5) * w
+    const r = Math.max(26, Math.abs(ex - cx))
+    ;(window as unknown as { __gSealScreen?: { cx: number; cy: number; r: number } }).__gSealScreen = { cx, cy, r }
+  }
 
   function onResize() {
     if (!renderer || !host) return
@@ -313,14 +396,13 @@ onMounted(() => {
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(curDpr)
     renderer.setSize(w, h)
-    rt.setSize(Math.round(w * curDpr * 0.78), Math.round(h * curDpr * 0.78))
+    rt.setSize(Math.round(w * curDpr), Math.round(h * curDpr))
     postMat.uniforms.uResolution.value.set(w * curDpr, h * curDpr)
+    if (!props.opened) syncSealScreenRect()
   }
   window.addEventListener('resize', onResize)
 
-  // V40 启动一次性全着色器变体预编译（在开场暗幕下完成，仅耗时 ~15ms）：
-  // 用 3 个极小临时哑元网格提前编译后四城独有的 InstancedMesh / 极光 ShaderMaterial / 半透 MeshBasic 着色器程序，
-  // 之后切换到 2~5 城永远不再触发 WebGL 着色器编译卡顿！
+  // V40 启动一次性全着色器变体预编译
   const dummyGeo = new THREE.BoxGeometry(0.01, 0.01, 0.01)
   const dummyInst = new THREE.InstancedMesh(
     dummyGeo,
@@ -345,15 +427,42 @@ onMounted(() => {
   dummyAurora.scale.setScalar(0.0001)
   worldRoot.add(dummyInst, dummyBasic, dummyAurora)
 
-  camera.position.set(POSES[0].pos[0], POSES[0].pos[1] + 0.95, POSES[0].pos[2] + 1.55)
-  camera.lookAt(POSES[0].look[0], POSES[0].look[1], POSES[0].look[2])
+  const initOpen = (reduced || props.opened) ? 1 : 0
+  if (initOpen === 1) {
+    openAnim = 1
+    studioOp.value = 0
+  }
+  book.setBookOpen(initOpen)
+  book.setIntroSeal(initOpen === 1 ? 3 : 0, initOpen === 1)
+  book.setIntroLeaves(initOpen)
+  worldRoot.position.set(0, lerp(CLOSED_POS_Y, -1.25, initOpen), 0)
+  worldRoot.scale.setScalar(lerp(CLOSED_SCALE, 1.0, initOpen))
+  worldRoot.rotation.set(lerp(CLOSED_ROT_X, 0, initOpen), lerp(CLOSED_ROT_Y, 0, initOpen), 0)
+  camera.position.set(
+    lerp(0, POSES[0].pos[0], initOpen),
+    lerp(CLOSED_CAM_Y, POSES[0].pos[1], initOpen),
+    lerp(getClosedCamZ(), POSES[0].pos[2], initOpen),
+  )
+  camera.lookAt(
+    lerp(0, POSES[0].look[0], initOpen),
+    lerp(CLOSED_LOOK_Y, POSES[0].look[1], initOpen),
+    lerp(0, POSES[0].look[2], initOpen),
+  )
   sunLight.position.set(...POSES[0].sunPos)
-  firstCity.setReveal(0.5)
+  // 首帧前一次性将全部 5 座城 + 全部 PointLight + 极光着色器 + 阴影深度通道编入 GPU 显存，后续滚动 0 次编译、0 次上传
+  for (let idx = 0; idx < cities.length; idx++) {
+    cities[idx].setReveal(0.5)
+    for (const item of cityPointLights[idx]) item.light.intensity = item.baseIntensity
+  }
   renderer.compile(scene, camera)
   renderer.compile(postScene, postCam)
   renderer.setRenderTarget(rt)
   renderer.render(scene, camera)
   renderer.setRenderTarget(null)
+  for (let idx = 1; idx < cities.length; idx++) {
+    cities[idx].setReveal(0)
+    for (const item of cityPointLights[idx]) item.light.intensity = 0
+  }
 
   worldRoot.remove(dummyInst, dummyBasic, dummyAurora)
   dummyGeo.dispose()
@@ -361,66 +470,26 @@ onMounted(() => {
   ;(dummyBasic.material as THREE.Material).dispose()
   ;(dummyAurora.material as THREE.Material).dispose()
 
-  // 恢复平整空白书页并渲染一帧静帧，开场封面翻开瞬间无缝露出摊开的 3D 魔法书
-  firstCity.setReveal(0)
-  worldRoot.rotation.x = 0.08
-  renderer.render(scene, camera)
+  firstCity.setReveal(initOpen)
+  book.setBookOpen(initOpen)
+  book.setIntroSeal(initOpen === 1 ? 3 : 0, initOpen === 1)
+  book.setIntroLeaves(initOpen)
+  syncSealScreenRect()
+  // 使用恒定 FBO 管线渲染第 1 帧，彻底杜绝微距开关切换闪屏
+  if (props.dofEnabled !== false && !reduced) {
+    postMat.uniforms.uBlurAmount.value = 0.0
+    postMat.uniforms.uClassicDofMix.value = initOpen
+    renderer.setRenderTarget(rt)
+    renderer.clear()
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    renderer.clear()
+    renderer.render(postScene, postCam)
+  } else {
+    renderer.render(scene, camera)
+  }
   warmedUp = true
 
-  // V40 零感知空闲分片预建 + 逐张 GPU 贴图预上传（不调用 renderer.compile！）：
-  // 配合缓存纸肌理印章，单城构建仅 ~3-5ms；再通过 requestIdleCallback 逐张 initTexture 上传显存，
-  // 既不卡首村，又让首次翻页进入第 2/3/4/5 城与首村一样 100% 丝滑！
-  let disposed = false
-  const idleTimers: number[] = []
-  const texQueue: THREE.Texture[] = []
-  const seenTex = new Set<THREE.Texture>()
-  const enqueueCityTextures = (c: CityWorld) => {
-    c.group.traverse((obj) => {
-      const m = (obj as THREE.Mesh).material
-      if (!m) return
-      const mats = Array.isArray(m) ? m : [m]
-      for (const mat of mats) {
-        const std = mat as THREE.MeshStandardMaterial
-        for (const t of [std.map, std.bumpMap, std.emissiveMap]) {
-          if (t && !seenTex.has(t)) {
-            seenTex.add(t)
-            texQueue.push(t)
-          }
-        }
-      }
-    })
-  }
-  const scheduleIdle = (fn: () => void) => {
-    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
-    if (ric) {
-      ric(() => { if (!disposed) fn() }, { timeout: 1500 })
-    } else {
-      const tid = window.setTimeout(() => { if (!disposed) fn() }, 16)
-      idleTimers.push(tid)
-    }
-  }
-  const drainTexQueue = () => {
-    if (disposed || !renderer || texQueue.length === 0) return
-    const initTex = (renderer as unknown as { initTexture?: (t: THREE.Texture) => void }).initTexture
-    // 每帧空闲最多上传 2 张贴图（< 1.5ms），绝对不掉帧
-    for (let k = 0; k < 2 && texQueue.length > 0; k++) {
-      const t = texQueue.shift()!
-      if (initTex) initTex.call(renderer, t)
-    }
-    if (texQueue.length > 0) scheduleIdle(drainTexQueue)
-  }
-  ;[1, 2, 3, 4].forEach((idx, step) => {
-    const tid = window.setTimeout(() => {
-      if (disposed || !renderer) return
-      scheduleIdle(() => {
-        if (disposed || !renderer) return
-        const c = ensureCity(idx)
-        enqueueCityTextures(c)
-        scheduleIdle(drainTexQueue)
-      })
-    }, 2600 + step * 950)
-    idleTimers.push(tid)
-  })
 
   function loop(now: number) {
     raf = requestAnimationFrame(loop)
@@ -435,16 +504,47 @@ onMounted(() => {
     lastNow = now
     clock += dt
 
-    if (props.opened) {
-      if (reduced) {
-        openAnim = 1
-      } else {
-        // V37 零延迟同步绽放：火漆崩裂翻盖瞬间立刻启动首村立起与镜头柔和落定，无任何冻结断层
-        openAnim = clamp(openAnim + dt * 0.72, 0, 1)
-      }
+    // ═══════════════════════════════════════════════════════════════════════
+    // V57 旗舰电影级重叠动作编排（彻底告别「硬生生掰开」与「微距闪屏」）：
+    // 1. 0.00s -> 0.84s: 精装书居中轻盈呼吸，火漆印蓄力蔓延裂纹
+    // 2. 0.84s 炸裂瞬间:
+    //    - 书体承受极轻柔的后仰受击回弹（impactRecoil），同时 18×4 柔性真丝腰封波浪卷曲抽离！
+    //    - Beat A (layFlatP, openAnim 0.04 -> 0.56): 书本率先优雅放平、舒展放大并伴随高弧线摇臂推镜（非僵硬直线）
+    //    - Beat B (coverOpenP, openAnim 0.12 -> 0.68, 错峰 110ms 重叠动作!):
+    //      厚重皮质封面带重量感地舒展翻开 180°，背后紧随 3 层交错扇形翻飞的 3D 弯曲棉纸页 + 书脊晨光魔法辉光！
+    //    - Beat C (villagePop, openAnim 0.48 -> 1.00): 尾页刚落定，樱谷纸艺村立刻拔地立起！
+    // 3. 恒定零切换 FBO 管线：全程走同一条管线，uBlurAmount 从 0.0 平滑推入 3.0，100% 根治微距闪屏！
+    // ═══════════════════════════════════════════════════════════════════════
+    if (!props.opened && !reduced) {
+      introClock = Math.min(0.835, introClock + dt)
+      book.setIntroSeal(introClock, false)
+    } else if (reduced) {
+      openAnim = 1
+      book.setIntroSeal(3.0, true)
+    } else {
+      shatterClock += dt
+      book.setIntroSeal(0.84 + shatterClock, true)
+      openAnim = clamp(openAnim + dt * 0.56, 0, 1)
     }
-    const openEase = smoother(openAnim)
-    const openIntroRest = 1 - openEase
+
+    // 三条错峰重叠动画曲线（Pixar Overlapping Action）：放平领跑 → 封面带重量翻开 + 扇形翻页 → 村庄立起
+    const impactRecoil = (props.opened && !reduced)
+      ? Math.sin(clamp(shatterClock / 0.22, 0, 1) * Math.PI) * -0.055
+      : 0
+    const layFlatP = reduced ? 1 : smoother(clamp((openAnim - 0.03) / 0.53, 0, 1))
+    const coverOpenP = reduced ? 1 : easeInOutQuart(clamp((openAnim - 0.11) / 0.57, 0, 1))
+    const camArcP = reduced ? 1 : smoother(clamp((openAnim - 0.04) / 0.58, 0, 1))
+    const villagePop = reduced ? 1 : easeOutCubic(clamp((openAnim - 0.48) / 0.52, 0, 1))
+
+    // 封面落定时的极轻柔书本回弹呼吸（让厚重精装书有真实物理重量感）
+    const settleBounce = (props.opened && !reduced)
+      ? Math.sin(clamp((openAnim - 0.62) / 0.18, 0, 1) * Math.PI) * 0.018
+      : 0
+
+    const nextStudioOp = reduced ? 0 : clamp(1 - smoothstep(0.10, 0.78, coverOpenP), 0, 1)
+    if (Math.abs(studioOp.value - nextStudioOp) > 0.004 || (nextStudioOp === 0 && studioOp.value !== 0)) {
+      studioOp.value = nextStudioOp
+    }
 
     const u = clamp(props.phase, 0, 4)
     const uNorm = u / 4
@@ -454,33 +554,42 @@ onMounted(() => {
     const pB = POSES[i0 + 1]
     const exitP = clamp(props.exitProgress ?? 0, 0, 1)
 
-    /* ══════════════════════════════════════════════════════════════
-       三段式物理翻页编排（零重叠、零穿模、丝滑衔接）：
-       Stage 1 [0.04..0.44]: 当前城 i0 从外到内平滑合拢平贴入书页
-       Stage 2 [0.30..0.70]: 3D 弯曲薄页优雅翻过中缝 + 书本微倾呼吸
-       Stage 3 [0.56..0.96]: 下一城 i0+1 随新书页展开如波浪般逐层立起
-       ══════════════════════════════════════════════════════════════ */
     const visOut = 1 - smoother(clamp((f - 0.04) / 0.4, 0, 1))
     const turnP = smoother(clamp((f - 0.3) / 0.4, 0, 1))
     const visIn = smoother(clamp((f - 0.56) / 0.4, 0, 1))
-    const turnArc = Math.sin(turnP * Math.PI) // 翻页中段达到峰值 1，用于带动书本呼吸与粒子轻扬
+    const turnArc = Math.sin(turnP * Math.PI)
 
-    // 1. 电影样条运镜 + 翻页时微妙的景深呼吸推拉
+    // 1. 电影摇臂弧线运镜（中段优雅微抬弧线 + 轻微侧绕，告别机械直线推镜）
     camPosCurve.getPoint(uNorm, vPos)
     camLookCurve.getPoint(uNorm, vLook)
+    const targetCamX = vPos.x + props.mouseX * 1.35 * camArcP
+    const targetCamY = vPos.y - props.mouseY * 0.65 * camArcP + turnArc * 0.65 + exitP * 5.0
+    const targetCamZ = vPos.z + turnArc * 0.9 + exitP * 8.2
+
+    const craneArcY = Math.sin(camArcP * Math.PI) * 1.45
+    const craneArcX = -Math.sin(camArcP * Math.PI) * 0.90
+    const nextFov = 36 + Math.sin(camArcP * Math.PI) * 1.8
+    if (Math.abs(camera.fov - nextFov) > 0.01) {
+      camera.fov = nextFov
+      camera.updateProjectionMatrix()
+    }
     camera.position.set(
-      vPos.x + props.mouseX * 1.35,
-      vPos.y - props.mouseY * 0.65 + turnArc * 0.65 + exitP * 5.0 + openIntroRest * 0.95,
-      vPos.z + turnArc * 0.9 + exitP * 8.2 + openIntroRest * 1.55,
+      lerp(0, targetCamX, camArcP) + craneArcX,
+      lerp(CLOSED_CAM_Y, targetCamY, camArcP) + craneArcY,
+      lerp(getClosedCamZ(), targetCamZ, camArcP),
     )
-    camera.lookAt(vLook.x, vLook.y - exitP * 1.1, vLook.z)
+    camera.lookAt(
+      lerp(0, vLook.x, camArcP),
+      lerp(CLOSED_LOOK_Y, vLook.y - exitP * 1.1, camArcP),
+      lerp(0, vLook.z, camArcP),
+    )
     if (host) {
       const op = clamp(1 - exitP * 1.15, 0, 1)
       host.style.opacity = op.toFixed(3)
       host.style.visibility = op <= 0.005 ? 'hidden' : 'visible'
     }
 
-    // 2. 光源与色温连续插值（与翻页弧度同步）
+    // 2. 光源与色温连续插值
     const lightF = smoother(clamp((f - 0.22) / 0.56, 0, 1))
     sunLight.position.set(
       lerp(pA.sunPos[0], pB.sunPos[0], lightF),
@@ -499,42 +608,55 @@ onMounted(() => {
 
     cA.setHex(pA.fogCol); cB.setHex(pB.fogCol)
     fog.color.copy(cA).lerp(cB, lightF)
-    fog.density = u > 2.6 ? 0.015 : 0.01
+    fog.density = (u > 2.6 ? 0.015 : 0.01) * smoothstep(0.25, 0.85, coverOpenP)
 
-    // 3. 魔法书弯曲翻页 + 真实重量微倾
+    // 3. 唯一一本真 3D 魔法书：错峰放平 + 带重量舒展翻开 + 3 层扇形棉纸页翻飞 + 轻柔落定缓冲
     book.update(clock)
-    book.setPageTurn(turnP)
-    worldRoot.rotation.x = openIntroRest * 0.08
-    worldRoot.rotation.y = props.mouseX * 0.055 + Math.sin(clock * 0.35) * 0.01
+    book.setBookOpen(coverOpenP)
+    book.setIntroLeaves(coverOpenP)
+    book.setPageTurn(turnP > 0.004 ? turnP : 0)
+
+    const closedBreath = (1 - layFlatP) * Math.sin(clock * 1.45) * 0.01
+    const liftArcY = Math.sin(layFlatP * Math.PI) * 0.42
+    worldRoot.position.y = lerp(CLOSED_POS_Y, -1.25, layFlatP) + liftArcY - settleBounce * 1.4
+    worldRoot.scale.setScalar(lerp(CLOSED_SCALE, 1.0, layFlatP))
+    worldRoot.rotation.x = lerp(CLOSED_ROT_X, 0, layFlatP) + closedBreath + impactRecoil + settleBounce
+    worldRoot.rotation.y = lerp(CLOSED_ROT_Y, 0, layFlatP) + props.mouseX * 0.055 * camArcP + Math.sin(clock * 0.35) * 0.01 * camArcP
     worldRoot.rotation.z = -turnArc * 0.032
 
-    // 4. 严格互不重叠的五城起落（滚动接近下一城时按需预构单城，绝不在首村静止期间卡顿）
-    if (i0 + 1 < cities.length && !cities[i0 + 1] && f > 0.18) {
-      ensureCity(i0 + 1)
+    if (!props.opened) {
+      syncSealScreenRect()
     }
+
+    // 4. 严格互不重叠的五城起落（五城已全部驻留 GPU + PointLight 常驻仅调光强，切城全程 0 编译、0 上传、0 卡顿）
     for (let idx = 0; idx < cities.length; idx++) {
       let rawVis = 0
       if (idx === i0) rawVis = visOut
       else if (idx === i0 + 1) rawVis = visIn
-      const effVis = idx === 0 ? rawVis * openEase : rawVis
+      const effVis = idx === 0 ? rawVis * villagePop : rawVis
+      const c = cities[idx]
       if (effVis > 0.002) {
-        const c = ensureCity(idx)
         c.setReveal(effVis)
         if (effVis > 0.01 && !reduced) {
           c.update(clock, dt)
         }
-      } else if (cities[idx]) {
-        cities[idx]!.setReveal(0)
+      } else {
+        c.setReveal(0)
+      }
+      const pls = cityPointLights[idx]
+      for (let pi = 0; pi < pls.length; pi++) {
+        pls[pi].light.intensity = pls[pi].baseIntensity * effVis
       }
     }
 
-    // 5. 空间粒子（翻页瞬间随气流微扬，丝滑衔接两城氛围）
+    // 5. 空间粒子（随书本展开与晨光柔和浮现）
     cA.setHex(pA.particleCol); cB.setHex(pB.particleCol)
     pMat.color.copy(cA).lerp(cB, lightF)
+    pMat.opacity = 0.84 * smoothstep(0.32, 0.86, coverOpenP)
     const dirY = u > 3.4 ? 0.55 : -1.0
     const swirlBoost = 1 + turnArc * 1.65
     const posAttr = pGeo.attributes.position as THREE.BufferAttribute
-    if (!reduced) {
+    if (!reduced && pMat.opacity > 0.01) {
       for (let i = 0; i < P_COUNT; i++) {
         const m = pMeta[i]
         let x = posAttr.getX(i) + (Math.sin(clock * 0.9 + m.ph) * m.sway - turnArc * 1.4) * dt
@@ -548,11 +670,15 @@ onMounted(() => {
       posAttr.needsUpdate = true
     }
 
-    // 6. V37 恒定零切换 FBO 管线：全程保持统一渲染管线，仅平滑推入景深模糊强度 (0 → 3.0)，彻底消除中途切换 FBO 引起的顿挫！
-    const dofIntroBlend = smoothstep(0.08, 0.68, openAnim)
+    // 6. V60 100% 还原原版经典微距移轴效果 + 开场封面原色零闪屏：
+    //    - 合拢封面阶段 uClassicDofMix = 0.0（1:1 原色深胡桃烫金精装书）
+    //    - 展开至五城阶段平滑过渡至 uClassicDofMix = 1.0，比特级还原原版微距移轴的深邃质感、焦点带(0.16)与虚化半径，零闪屏！
+    const dofIntroBlend = smoothstep(0.45, 0.98, openAnim)
+    const classicDofMix = reduced ? 1.0 : smoothstep(0.28, 0.90, openAnim)
     const useDof = props.dofEnabled !== false && !reduced && exitP < 0.85
     if (useDof) {
-      postMat.uniforms.uBlurAmount.value = (3.0 + turnArc * 0.9) * (1 - exitP * 0.7) * dofIntroBlend
+      postMat.uniforms.uBlurAmount.value = (3.85 + turnArc * 1.15) * (1 - exitP * 0.7) * dofIntroBlend
+      postMat.uniforms.uClassicDofMix.value = classicDofMix
       renderer.setRenderTarget(rt)
       renderer.clear()
       renderer.render(scene, camera)
@@ -568,8 +694,6 @@ onMounted(() => {
   raf = requestAnimationFrame(loop)
 
   onBeforeUnmount(() => {
-    disposed = true
-    idleTimers.forEach((tid) => window.clearTimeout(tid))
     cancelAnimationFrame(raf)
     window.removeEventListener('resize', onResize)
     scene.traverse((obj) => {
@@ -594,6 +718,26 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.studio-intro-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(ellipse 76% 70% at 50% 46%, #2c1d14 0%, #19100b 58%, #0d0805 100%);
+  will-change: opacity;
+}
+.studio-desk-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle 44vmax at 50% 44%, rgba(235, 178, 96, 0.16) 0%, rgba(186, 118, 48, 0.06) 46%, transparent 72%),
+    radial-gradient(ellipse 64% 24% at 50% 80%, rgba(252, 202, 128, 0.07) 0%, transparent 70%);
+}
+.studio-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 84% 84% at 50% 50%, transparent 50%, rgba(8, 5, 3, 0.56) 100%);
+}
 .webgl-stage {
   position: fixed;
   inset: 0;

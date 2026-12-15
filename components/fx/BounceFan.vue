@@ -483,7 +483,7 @@ onMounted(() => {
         visible = Boolean(entries[0]?.isIntersecting)
         if (visible && !raf) raf = requestAnimationFrame(tick)
       },
-      { rootMargin: '120px 0px' },
+      { rootMargin: '650px 0px' },
     )
     io.observe(rootRef.value)
   }

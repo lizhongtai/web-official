@@ -10,7 +10,7 @@
         :mouse-x="mouseX"
         :mouse-y="mouseY"
         :night-boost="theme === 'night'"
-        :paused="!bookOpened || xmasOpen || exitProgress >= 0.90"
+        :paused="xmasOpen || exitProgress >= 0.90"
       />
     </div>
 
@@ -22,7 +22,7 @@
         :mouse-x="mouseX"
         :mouse-y="mouseY"
         :opened="bookOpened"
-        :paused="!bookOpened || xmasOpen || exitProgress >= 0.90"
+        :paused="xmasOpen || exitProgress >= 0.90"
         :dof-enabled="dofEnabled"
       />
     </ClientOnly>
@@ -791,7 +791,16 @@
               </div>
             </div>
             <div class="mwf-bottom">
-              <span>© 2026 G课代表 · VUE 3 + NUXT 3 + THREE.JS</span>
+              <div class="mwf-legal">
+                <span>© 2026 格物致新信息技术工作室</span>
+                <span class="mwf-sep" aria-hidden="true">|</span>
+                <a
+                  class="mwf-icp"
+                  href="https://beian.miit.gov.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >苏ICP备2026098847号</a>
+              </div>
               <span>MOTION PHYSICS (MIT): #1-241 LORENZO CABRA · #1-143/#1-226 SADJJK · #1-035/#1-047 HANNAH · #1-068 SEOKWOOOO</span>
             </div>
           </footer>
@@ -1479,7 +1488,7 @@ function onIntroDone() {
   if (heroTimer) clearTimeout(heroTimer)
   heroTimer = setTimeout(() => {
     heroCaptionReady.value = true
-  }, 620)
+  }, 360)
 }
 
 function measure() {
@@ -1954,7 +1963,7 @@ onMounted(() => {
         }
       }
     },
-    { threshold: 0.12 },
+    { rootMargin: '950px 0px 950px 0px', threshold: 0.01 },
   )
   document.querySelectorAll('[data-reveal]').forEach((el) => revealIo?.observe(el))
 
@@ -2478,11 +2487,13 @@ onBeforeUnmount(() => {
 /* ── 独立整屏 100vh 全出血电影分幕容器 ── */
 .cin-scene.reveal-pop {
   transform: none !important;
-  opacity: 0.01;
-  transition: opacity 0.65s ease;
+  opacity: 1;
 }
-.cin-scene.reveal-pop.is-in {
-  transform: none !important;
+.cin-scene.reveal-pop .cin-wrap {
+  opacity: 0.92;
+  transition: opacity 0.42s ease;
+}
+.cin-scene.reveal-pop.is-in .cin-wrap {
   opacity: 1;
 }
 .cin-scene {
@@ -2490,6 +2501,7 @@ onBeforeUnmount(() => {
   z-index: 3;
   width: 100%;
   min-height: 100vh;
+  contain: layout style paint;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -3495,7 +3507,11 @@ onBeforeUnmount(() => {
 .mwf-col h4 { margin: 0 0 2px; font-size: 11.5px; letter-spacing: 0.1em; color: #ffd778; }
 .mwf-col button { background: none; border: none; padding: 0; text-align: left; font-size: 12.5px; color: rgba(226, 232, 250, 0.76); cursor: pointer; transition: color 0.2s, transform 0.2s; }
 .mwf-col button:hover { color: #ffe28e; transform: translateX(3px); }
-.mwf-bottom { padding-top: 14px; border-top: 1px solid rgba(255, 212, 118, 0.12); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono, monospace); font-size: 10px; color: rgba(196, 208, 236, 0.54); }
+.mwf-bottom { padding-top: 14px; border-top: 1px solid rgba(255, 212, 118, 0.12); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-family: var(--mono, monospace); font-size: 10px; color: rgba(196, 208, 236, 0.54); }
+.mwf-legal { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mwf-sep { color: rgba(255, 212, 118, 0.28); }
+.mwf-icp { color: rgba(214, 224, 246, 0.72); text-decoration: none; transition: color 0.2s; }
+.mwf-icp:hover { color: #ffe28e; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 960px) {
   .cin-reel-rail { display: none; }
