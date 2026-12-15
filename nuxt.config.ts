@@ -3,8 +3,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   ssr: true,
   css: [
-    '@fontsource/lxgw-wenkai/500.css',
-    '@fontsource/lxgw-wenkai/700.css',
+    '~/assets/css/fonts.css',
     '~/assets/css/tokens.css',
     '~/assets/css/base.css'
   ],

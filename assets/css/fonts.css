@@ -1,0 +1,16 @@
+/* 霞鹜文楷 · 构建期按全站文案自动裁剪的子集字体（由 scripts/subset-fonts.mjs 生成） */
+@font-face {
+  font-family: 'LXGW WenKai';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/lxgw-wenkai-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'LXGW WenKai';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/lxgw-wenkai-700.woff2') format('woff2');
+}

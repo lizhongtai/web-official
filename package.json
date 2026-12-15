@@ -3,8 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "subset-fonts": "node scripts/subset-fonts.mjs",
+    "predev": "npm run subset-fonts",
     "dev": "nuxt dev",
+    "prebuild": "npm run subset-fonts",
     "build": "nuxt build",
+    "pregenerate": "npm run subset-fonts",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare"
@@ -16,5 +20,8 @@
     "three": "^0.187.0",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "subset-font": "^2.10.0"
   }
 }
