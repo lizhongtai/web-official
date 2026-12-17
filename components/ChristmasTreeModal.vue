@@ -578,6 +578,7 @@ onBeforeUnmount(() => {
 
 .xm-toast {
   position: fixed;
+  top: auto;
   bottom: 28px;
   left: 50%;
   transform: translateX(-50%) translateY(16px);

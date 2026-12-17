@@ -330,7 +330,7 @@ function drawOverlayFx(dt: number) {
     if (st < 1) {
       k.save()
       const sc = st < 0.18 ? 0.45 + 0.72 * (st / 0.18) : 1.17 - 0.17 * ((st - 0.18) / 0.82)
-      k.translate(TX + 20, TY - 28 - st * 6)
+      k.translate(TX + 2, TY - 28 - st * 6)
       k.rotate(-0.12)
       k.scale(sc, sc)
       k.globalAlpha = st > 0.68 ? 1 - (st - 0.68) / 0.32 : 1

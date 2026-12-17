@@ -963,6 +963,9 @@ onBeforeUnmount(() => {
   position: fixed;
   left: 50%;
   top: max(64px, calc(env(safe-area-inset-top) + 54px));
+  bottom: auto;
+  height: auto;
+  max-width: calc(100vw - 32px);
   z-index: 4000;
   transform: translate(-50%, -12px);
   opacity: 0;
@@ -975,6 +978,8 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   transition: opacity 0.26s ease, transform 0.32s var(--e-out);
 }
