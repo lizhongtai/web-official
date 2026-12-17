@@ -9,7 +9,6 @@
       <header class="xm-top">
         <div class="xm-top-in">
           <div class="xm-brand">
-            <NuxtLink to="/" class="xm-back-link">← 返回官网</NuxtLink>
             <span class="xm-logo">XMAS<span class="xm-star">{{ treeMode === 'frost' ? '❄' : '✦' }}</span></span>
             <span class="xm-badge">{{ treeMode === 'frost' ? '2026 冰霜松针树' : '2026 金色许愿树' }}</span>
           </div>

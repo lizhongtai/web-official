@@ -2,7 +2,6 @@
   <div class="card-page">
     <!-- Top Bar -->
     <header class="card-top">
-      <NuxtLink to="/" class="card-top-link">← G课代表</NuxtLink>
       <span class="card-badge">2026 圣诞贺卡</span>
       <NuxtLink to="/xmas" class="card-top-link card-top-cta">许愿树 ✦</NuxtLink>
     </header>
