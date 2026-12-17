@@ -176,14 +176,19 @@
                   </p>
                 </div>
 
-                <label class="xm-toggle-row">
+                <div
+                  class="xm-toggle-row"
+                  @click="sendForm.isAnonymous = !sendForm.isAnonymous"
+                >
                   <span class="xm-toggle-label">
                     <strong>匿名发送</strong>
                     <small>对方看不到我的姓名和邮箱</small>
                   </span>
-                  <input v-model="sendForm.isAnonymous" type="checkbox" class="xm-toggle-input" />
-                  <span class="xm-toggle-track" aria-hidden="true"></span>
-                </label>
+                  <XmasSmearToggle
+                    v-model="sendForm.isAnonymous"
+                    aria-label="匿名发送开关"
+                  />
+                </div>
 
                 <p v-if="errorMsg" class="xm-error">{{ errorMsg }}</p>
 
