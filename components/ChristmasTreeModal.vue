@@ -15,6 +15,7 @@
           </div>
           <div class="xm-right">
             <span id="xmHud" class="xm-hud">TREE RISING · 0.00s</span>
+            <NuxtLink to="/xmas" class="xm-act xm-card-link" @click="close">去写贺卡并邮件分享 ✦</NuxtLink>
             <button id="xmReplay" type="button" class="xm-act">↻ 重新升起</button>
             <button id="xmClose" type="button" class="xm-close">[ × 关闭 ]</button>
           </div>
@@ -276,6 +277,18 @@ onBeforeUnmount(() => {
 .xm-act {
   border: 1px solid var(--xm-bd);
   color: var(--xm-ac);
+}
+
+.xm-card-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  background: var(--xm-soft);
+}
+
+.xm-card-link:hover {
+  background: var(--xm-ac);
+  color: #090a12;
 }
 
 .xm-act:hover {

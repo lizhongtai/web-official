@@ -2,6 +2,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-05-01',
   devtools: { enabled: false },
   ssr: true,
+  runtimeConfig: {
+    public: {
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'https://api.grettway.com',
+      siteBase: process.env.NUXT_PUBLIC_SITE_BASE || 'https://www.grettway.com'
+    }
+  },
   css: [
     '~/assets/css/fonts.css',
     '~/assets/css/tokens.css',
