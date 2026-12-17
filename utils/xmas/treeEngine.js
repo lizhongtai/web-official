@@ -224,9 +224,21 @@ function buildHandwritingLine(text, font, fillStops, targetW, padY) {
   const x1 = (w + textW) * .5 + 10;
   const cy = h * .5;
 
+  // Separate soft warm glow pass from gradient fill to avoid mobile WebKit dark-shadow artifacts
   oc.save();
-  oc.shadowColor = "rgba(255, 198, 92, .52)";
-  oc.shadowBlur = 16;
+  oc.shadowColor = "rgba(255, 198, 92, .45)";
+  oc.shadowBlur = 14;
+  oc.shadowOffsetX = 0;
+  oc.shadowOffsetY = 0;
+  oc.fillStyle = "rgba(255, 224, 150, .35)";
+  oc.fillText(text, w * .5, cy);
+  oc.restore();
+
+  oc.save();
+  oc.shadowColor = "transparent";
+  oc.shadowBlur = 0;
+  oc.shadowOffsetX = 0;
+  oc.shadowOffsetY = 0;
   const gr = oc.createLinearGradient(x0, cy - padY * .45, x1, cy + padY * .45);
   fillStops.forEach(([stop, col]) => gr.addColorStop(stop, col));
   oc.fillStyle = gr;

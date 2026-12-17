@@ -691,7 +691,6 @@ onBeforeUnmount(() => {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(255, 196, 80, 0.32));
   animation: xmFoilShimmer 6.5s ease-in-out infinite;
 }
 
@@ -707,7 +706,6 @@ onBeforeUnmount(() => {
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 2px 14px rgba(130, 214, 255, 0.36));
 }
 
 @keyframes xmFoilShimmer {
@@ -719,8 +717,7 @@ onBeforeUnmount(() => {
   font-family: var(--cn);
   font-size: 11px;
   letter-spacing: 0.24em;
-  color: rgba(238, 234, 224, 0.58);
-  text-shadow: 0 1px 6px rgba(5, 11, 24, 0.8);
+  color: rgba(238, 234, 224, 0.62);
 }
 
 .xm-twinkle {

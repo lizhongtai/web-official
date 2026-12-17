@@ -980,13 +980,13 @@ export function buildPolaroidFaces(entryOrIndex, message, senderInfoOrSeed = nul
   bk.textBaseline = "middle";
   drawTrackedText("NOËL · MMXXVI", PF_CW * .5, 90, 3.2);
 
-  // Airy Calligraphic Metallic Foil Title
+  // Airy Calligraphic Metallic Foil Title (no dark drop-shadow to prevent mobile WebKit black ghosting)
   const titleG = bk.createLinearGradient(86, 108, PF_CW - 86, 134);
   titleG.addColorStop(0, "#E2B55E");
   titleG.addColorStop(.5, "#FFF6DA");
   titleG.addColorStop(1, "#CFA04A");
   bk.save();
-  bk.shadowColor = "rgba(0, 0, 0, .42)"; bk.shadowBlur = 8; bk.shadowOffsetY = 2;
+  bk.shadowColor = "transparent"; bk.shadowBlur = 0; bk.shadowOffsetY = 0;
   bk.fillStyle = titleG;
   bk.font = `400 34px "Alex Brush","Dancing Script",cursive`;
   bk.textAlign = "center"; bk.textBaseline = "middle";
@@ -1081,7 +1081,7 @@ export function buildPolaroidFaces(entryOrIndex, message, senderInfoOrSeed = nul
   txtG.addColorStop(1, "#ECD19B");
 
   bk.save();
-  bk.shadowColor = "rgba(4, 8, 18, .72)"; bk.shadowBlur = 10; bk.shadowOffsetY = 2;
+  bk.shadowColor = "transparent"; bk.shadowBlur = 0; bk.shadowOffsetY = 0;
   bk.fillStyle = txtG;
   bk.textBaseline = "middle";
   for (let i = 0; i < maxShow; i++) {
