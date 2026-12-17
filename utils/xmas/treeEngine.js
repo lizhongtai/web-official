@@ -980,10 +980,10 @@ if (giftCanvas && gCtx) {
       document.fonts.load('400 56px "Alex Brush"')
     ]).then(onFontsReady, onFontsReady);
     document.fonts.ready.then(onFontsReady);
-    fontTimer = setTimeout(() => { fontsSettled = true; }, 1100);
+    fontTimer = setTimeout(() => { fontsSettled = true; }, 350);
   } else if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(onFontsReady);
-    fontTimer = setTimeout(() => { fontsSettled = true; }, 1100);
+    fontTimer = setTimeout(() => { fontsSettled = true; }, 350);
   } else {
     fontsSettled = true;
   }

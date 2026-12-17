@@ -150,11 +150,12 @@ useHead({
     { name: 'description', content: '2026 圣诞许愿树与立体拍立得贺卡：写下心愿点亮双模式 3D 圣诞树，寄出可翻转的专属圣诞贺卡。' }
   ],
   link: [
-    { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-    { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+    // 国内可直连轻量手写英文字体（非阻塞加载，彻底移除被墙的 fonts.googleapis.com 与超大中文字体）
     {
       rel: 'stylesheet',
-      href: 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Archivo:wght@700;900&family=Dancing+Script:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Martian+Mono:wght@500;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@500;600;700&display=swap'
+      href: 'https://fonts.loli.net/css2?family=Alex+Brush&family=Dancing+Script:wght@600;700&display=swap',
+      media: 'print',
+      onload: "this.media='all'"
     }
   ]
 })
